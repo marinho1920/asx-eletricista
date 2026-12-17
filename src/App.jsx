@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo, useRef, useId, createContext, useContext } from "react";
-import { Zap, Plus, X, MapPin, User, Clock, Trash2, Check, ChevronLeft, ChevronRight, Users, Lock, LogOut, ShieldCheck, Eye, EyeOff, Ban, KeyRound, ClipboardList, Settings, Palette, Building2, Bell } from "lucide-react";
+import { Zap, Plus, X, MapPin, User, Clock, Trash2, Check, ChevronLeft, ChevronRight, Users, Lock, LogOut, ShieldCheck, Eye, EyeOff, Ban, KeyRound, ClipboardList, Settings, Palette, Building2, Bell, Car } from "lucide-react";
 import { storageGet, storageSet, ouvirPedidosPendentes, atualizarStatusPedido, entrar, registrar, sair, ouvirAuth, recuperarSenha, entrarComoVisitante } from "./firebase.js";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import Onboarding from "./components/Onboarding";
+import Farol from "./components/Farol";
 const STATUS = {
   agendado: { label: "Agendado", color: "#8A93A3", glow: "none" },
   andamento: { label: "Em andamento", color: "var(--accent, #F2B705)", glow: "0 0 10px var(--accent-88, #F2B70588)" },
@@ -781,6 +782,7 @@ function MainApp({ currentUser, onLogout, accounts, persistAccounts, jobs, persi
   const [showPedidos, setShowPedidos] = useState(false);
   const [pedidosPendentes, setPedidosPendentes] = useState([]);
   const [showSettings, setShowSettings] = useState(false);
+  const [showFarol, setShowFarol] = useState(false);
   const [notificacoesAtivas, setNotificacoesAtivas] = useState(true);
 
   useEffect(() => {
@@ -978,6 +980,11 @@ function MainApp({ currentUser, onLogout, accounts, persistAccounts, jobs, persi
                 )}
               </button>
             )}
+            {isOwner && (
+              <button title="Restauração de farol" onClick={() => setShowFarol(true)} style={{ display: "flex", alignItems: "center", background: "#1E242E", border: "1px solid #2A3140", color: "var(--accent, #F2B705)", padding: "8px 10px", borderRadius: 8, fontSize: 13 }}>
+                <Car size={15} />
+              </button>
+            )}
             <button onClick={() => setShowSettings(true)} style={{ display: "flex", alignItems: "center", gap: 6, background: "#1E242E", border: "1px solid #2A3140", color: "#8A93A3", padding: "8px 10px", borderRadius: 8, fontSize: 13 }}>
               <Settings size={15} />
             </button>
@@ -1146,6 +1153,8 @@ function MainApp({ currentUser, onLogout, accounts, persistAccounts, jobs, persi
           </div>
         </div>
       )}
+
+      {showFarol && isOwner && <Farol onClose={() => setShowFarol(false)} />}
 
       {showPedidos && isOwner && (
         <PedidosPanel pedidos={pedidosPendentes} onAceitar={aceitarPedido} onRecusar={recusarPedido} onClose={() => setShowPedidos(false)} />
