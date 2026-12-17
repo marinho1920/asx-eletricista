@@ -21,7 +21,8 @@ function fmtBRL(v) {
   return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 function fmtDateKey(d) {
-  return d.toISOString().slice(0, 10);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 function fmtDateLabel(key) {
   const [y, m, d] = key.split("-").map(Number);
@@ -783,6 +784,7 @@ function MainApp({ currentUser, onLogout, accounts, persistAccounts, jobs, persi
   const [pedidosPendentes, setPedidosPendentes] = useState([]);
   const [showSettings, setShowSettings] = useState(false);
   const [showFarol, setShowFarol] = useState(false);
+  const [selectedDay, setSelectedDay] = useState(fmtDateKey(new Date()));
   const [notificacoesAtivas, setNotificacoesAtivas] = useState(true);
 
   useEffect(() => {
@@ -935,6 +937,26 @@ function MainApp({ currentUser, onLogout, accounts, persistAccounts, jobs, persi
     return `${fmt(weekStart)} – ${fmt(end)}`;
   }, [weekStart]);
 
+  const todayKey = fmtDateKey(new Date());
+  const activeDay = weekDays.includes(selectedDay) ? selectedDay : weekDays[0];
+  const diaJobs = jobsByDay[activeDay] || [];
+  const diaTotal = diaJobs.reduce((s, j) => s + (parseFloat(j.valor) || 0), 0);
+  const [ay, am, ad] = activeDay.split("-").map(Number);
+  const activeDate = new Date(ay, am - 1, ad);
+  const diaSemana = activeDate.toLocaleDateString("pt-BR", { weekday: "long" });
+  const diaTitulo = activeDay === todayKey ? "Hoje" : diaSemana.charAt(0).toUpperCase() + diaSemana.slice(1);
+  const diaSub = activeDate.toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
+  const fimSemana = new Date(weekStart);
+  fimSemana.setDate(fimSemana.getDate() + 6);
+  const mesCurto = (dt) => dt.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
+  const semanaCurta = weekStart.getMonth() === fimSemana.getMonth()
+    ? `${weekStart.getDate()} – ${fimSemana.getDate()} ${mesCurto(fimSemana)}`
+    : `${weekStart.getDate()} ${mesCurto(weekStart)} – ${fimSemana.getDate()} ${mesCurto(fimSemana)}`;
+  const primeiroNome =(currentUser.nome || "").trim().split(/\s+/)[0];
+  const dataHoje = new Date().toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "short" });
+  const navBtn = { position: "relative", flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, background: "none", border: "none", color: "#8A93A3", padding: "10px 0 9px", fontSize: 11.5, fontWeight: 500 };
+  const badge = { position: "absolute", top: -6, right: -10, background: "#E85D4E", color: "#fff", fontSize: 10, fontWeight: 700, borderRadius: 10, minWidth: 16, height: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px" };
+
   return (
     <div style={{ minHeight: "100vh", background: "#14181F", color: "#F5F6F7", fontFamily: "'Inter', ui-sans-serif, system-ui, sans-serif" }}>
       <style>{`
@@ -946,157 +968,182 @@ function MainApp({ currentUser, onLogout, accounts, persistAccounts, jobs, persi
         @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
       `}</style>
 
-      <header style={{ padding: "20px 20px 16px", borderBottom: "1px solid #262D3A", position: "sticky", top: 0, background: "#14181Fee", backdropFilter: "blur(8px)", zIndex: 10 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", maxWidth: 960, margin: "0 auto" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{ width: 36, height: 36, borderRadius: 8, background: "linear-gradient(160deg, var(--accent, #F2B705), var(--accent-dark, #C9950A))", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 0 16px var(--accent-44, #F2B70544)" }}>
-              <Zap size={20} color="#14181F" fill="#14181F" />
-            </div>
-            <div>
-              <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: "-0.01em" }}>Painel de Serviços</div>
-              <div style={{ fontSize: 11.5, color: "#8A93A3", letterSpacing: "0.02em" }}>
-                {currentUser.nome.toUpperCase()} {isOwner && "· DONO"}
-              </div>
-            </div>
+      <header style={{ padding: "16px 16px 12px", position: "sticky", top: 0, background: "#14181Fee", backdropFilter: "blur(10px)", zIndex: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, maxWidth: 960, margin: "0 auto" }}>
+          <div style={{ width: 40, height: 40, flexShrink: 0, borderRadius: 12, background: "linear-gradient(160deg, var(--accent, #F2B705), var(--accent-dark, #C9950A))", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 0 16px var(--accent-44, #F2B70544)" }}>
+            <Zap size={21} color="#14181F" fill="#14181F" />
           </div>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
-            {isOwner && (
-              <button title="Pedidos" onClick={() => setShowPedidos(true)} style={{ position: "relative", display: "flex", alignItems: "center", background: "#1E242E", border: "1px solid #2A3140", color: "#C9D0DB", padding: "8px 10px", borderRadius: 8, fontSize: 13 }}>
-                <ClipboardList size={15} />
-                {pedidosPendentes.length > 0 && (
-                  <span style={{ position: "absolute", top: -5, right: -5, background: "#E85D4E", color: "#fff", fontSize: 10, fontWeight: 700, borderRadius: 10, minWidth: 16, height: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px" }}>
-                    {pedidosPendentes.length}
-                  </span>
-                )}
-              </button>
-            )}
-            {isOwner && (
-            <button title="Contas" onClick={() => setShowAdmin(true)} style={{ position: "relative", display: "flex", alignItems: "center", background: "#1E242E", border: "1px solid #2A3140", color: "#C9D0DB", padding: "8px 10px", borderRadius: 8, fontSize: 13 }}>
-                <Users size={15} />
-                {requests.filter((r) => r.status === "pendente").length > 0 && (
-                  <span style={{ position: "absolute", top: -5, right: -5, background: "#E85D4E", color: "#fff", fontSize: 10, fontWeight: 700, borderRadius: 10, minWidth: 16, height: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px" }}>
-                    {requests.filter((r) => r.status === "pendente").length}
-                  </span>
-                )}
-              </button>
-            )}
-            {isOwner && (
-              <button title="Restauração de farol" onClick={() => setShowFarol(true)} style={{ display: "flex", alignItems: "center", background: "#1E242E", border: "1px solid #2A3140", color: "var(--accent, #F2B705)", padding: "8px 10px", borderRadius: 8, fontSize: 13 }}>
-                <Car size={15} />
-              </button>
-            )}
-            <button onClick={() => setShowSettings(true)} style={{ display: "flex", alignItems: "center", gap: 6, background: "#1E242E", border: "1px solid #2A3140", color: "#8A93A3", padding: "8px 10px", borderRadius: 8, fontSize: 13 }}>
-              <Settings size={15} />
-            </button>
-            <button onClick={onLogout} style={{ display: "flex", alignItems: "center", gap: 6, background: "#1E242E", border: "1px solid #2A3140", color: "#8A93A3", padding: "8px 10px", borderRadius: 8, fontSize: 13 }}>
-              <LogOut size={15} />
-            </button>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Olá, {primeiroNome}</div>
+            <div style={{ fontSize: 12.5, color: "#8A93A3", marginTop: 2 }}>{dataHoje}</div>
           </div>
         </div>
       </header>
 
-      <main style={{ maxWidth: 960, margin: "0 auto", padding: "20px 20px 100px" }}>
+      <main style={{ maxWidth: 960, margin: "0 auto", padding: "6px 16px 170px" }}>
         {error && (
-          <div style={{ background: "#E85D4E22", border: "1px solid #E85D4E55", color: "#F5A99E", padding: "10px 14px", borderRadius: 8, fontSize: 13, marginBottom: 16 }}>{error}</div>
+          <div style={{ background: "#E85D4E22", border: "1px solid #E85D4E55", color: "#F5A99E", padding: "10px 14px", borderRadius: 10, fontSize: 13, marginBottom: 16 }}>{error}</div>
         )}
         {restrictedMsg && (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: "var(--accent-18, #F2B70518)", border: "1px solid var(--accent-44, #F2B70544)", color: "var(--accent, #F2B705)", padding: "10px 14px", borderRadius: 8, fontSize: 13, marginBottom: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: "var(--accent-18, #F2B70518)", border: "1px solid var(--accent-44, #F2B70544)", color: "var(--accent, #F2B705)", padding: "10px 14px", borderRadius: 10, fontSize: 13, marginBottom: 16 }}>
             <span>Gerenciamento de contas é uma área restrita ao dono. Você entrou no app normalmente.</span>
             <button onClick={onDismissRestricted} style={{ background: "none", border: "none", color: "var(--accent, #F2B705)", flexShrink: 0 }}><X size={15} /></button>
           </div>
         )}
 
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18, flexWrap: "wrap", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+            <button aria-label="Semana anterior" onClick={() => setWeekOffset((w) => w - 1)} style={{ background: "none", border: "none", color: "#C9D0DB", padding: 6, display: "flex" }}>
+              <ChevronLeft size={18} />
+            </button>
+            <div style={{ fontSize: 14, fontWeight: 600, minWidth: 96, textAlign: "center", whiteSpace: "nowrap" }}>{semanaCurta}</div>
+            <button aria-label="Próxima semana" onClick={() => setWeekOffset((w) => w + 1)} style={{ background: "none", border: "none", color: "#C9D0DB", padding: 6, display: "flex" }}>
+              <ChevronRight size={18} />
+            </button>
+          </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button onClick={() => setWeekOffset((w) => w - 1)} style={{ background: "#1E242E", border: "1px solid #2A3140", borderRadius: 8, padding: 8, color: "#C9D0DB" }}>
-              <ChevronLeft size={16} />
-            </button>
-            <div style={{ fontSize: 14, fontWeight: 600, minWidth: 130, textAlign: "center" }}>{weekLabel}</div>
-            <button onClick={() => setWeekOffset((w) => w + 1)} style={{ background: "#1E242E", border: "1px solid #2A3140", borderRadius: 8, padding: 8, color: "#C9D0DB" }}>
-              <ChevronRight size={16} />
-            </button>
-            {weekOffset !== 0 && (
-              <button onClick={() => setWeekOffset(0)} style={{ fontSize: 12, color: "var(--accent, #F2B705)", background: "none", border: "none", marginLeft: 4 }}>
-                hoje
+            {(weekOffset !== 0 || activeDay !== todayKey) && (
+              <button onClick={() => { setWeekOffset(0); setSelectedDay(todayKey); }} style={{ fontSize: 12.5, fontWeight: 600, color: "var(--accent, #F2B705)", background: "var(--accent-18, #F2B70518)", border: "none", borderRadius: 8, padding: "6px 10px" }}>
+                Hoje
               </button>
             )}
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             {isOwner && weekTotal > 0 && (
-              <div style={{ fontSize: 13, color: "#2DD4BF", fontWeight: 700, background: "#2DD4BF15", border: "1px solid #2DD4BF33", borderRadius: 8, padding: "7px 12px" }}>
+              <div title="Total da semana" style={{ fontSize: 12.5, color: "#2DD4BF", fontWeight: 700, background: "#2DD4BF15", border: "1px solid #2DD4BF33", borderRadius: 8, padding: "6px 10px" }}>
                 {fmtBRL(weekTotal)}
               </div>
             )}
-            <select value={filterPerson} onChange={(e) => setFilterPerson(e.target.value)} style={{ background: "#1E242E", border: "1px solid #2A3140", color: "#F5F6F7", borderRadius: 8, padding: "8px 10px", fontSize: 13 }}>
-              <option value="Todos">Todos</option>
-              {activeAccounts.map((a) => (
-                <option key={a.id} value={a.id}>{a.nome}</option>
-              ))}
-            </select>
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {weekDays.map((dayKey) => {
-            const dayJobs = jobsByDay[dayKey];
-            const isToday = dayKey === fmtDateKey(new Date());
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 6, marginBottom: 22 }}>
+          {weekDays.map((key) => {
+            const [y, m, d] = key.split("-").map(Number);
+            const dt = new Date(y, m - 1, d);
+            const sel = key === activeDay;
+            const isToday = key === todayKey;
+            const lista = jobsByDay[key] || [];
             return (
-              <div key={dayKey} style={{ background: "#1A202B", border: isToday ? "1px solid var(--accent-66, #F2B70566)" : "1px solid #232A36", borderRadius: 12, overflow: "hidden" }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", borderBottom: dayJobs.length ? "1px solid #232A36" : "none" }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: isToday ? "var(--accent, #F2B705)" : "#C9D0DB", letterSpacing: "0.02em", textTransform: "uppercase" }}>
-                    {fmtDateLabel(dayKey)} {isToday && "· hoje"}
-                  </div>
-                  <button onClick={() => openNew(dayKey)} style={{ background: "none", border: "none", color: "#8A93A3", display: "flex", alignItems: "center", padding: 4 }}>
-                    <Plus size={16} />
-                  </button>
-                </div>
-                {dayJobs.length > 0 && (
-                  <div>
-                    {dayJobs.map((job) => {
-                      const st = STATUS[job.status] || STATUS.agendado;
-                      const editable = canEdit(job);
-                      return (
-                        <div key={job.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderBottom: "1px solid #1F2530", opacity: editable ? 1 : 0.85 }}>
-                          <button
-                            onClick={() => cycleStatus(job)}
-                            title={st.label}
-                            disabled={!editable}
-                            style={{ flexShrink: 0, width: 14, height: 14, borderRadius: "50%", background: st.color, border: "2px solid #10141B", boxShadow: st.glow, cursor: editable ? "pointer" : "default" }}
-                          />
-                          <div style={{ flex: 1, minWidth: 0, cursor: editable ? "pointer" : "default" }} onClick={() => openView(job)}>
-                            <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-                              <span style={{ fontSize: 14, fontWeight: 600 }}>{job.cliente}</span>
-                              <span style={{ fontSize: 12, color: "#8A93A3" }}>{job.servico}</span>
-                            </div>
-                            <div style={{ display: "flex", gap: 12, marginTop: 3, flexWrap: "wrap" }}>
-                              {job.hora && <span style={{ fontSize: 11.5, color: "#8A93A3", display: "flex", alignItems: "center", gap: 4 }}><Clock size={11} /> {job.hora}</span>}
-                              {job.endereco && <span style={{ fontSize: 11.5, color: "#8A93A3", display: "flex", alignItems: "center", gap: 4 }}><MapPin size={11} /> {job.endereco}</span>}
-                              <span style={{ fontSize: 11.5, color: "#8A93A3", display: "flex", alignItems: "center", gap: 4 }}><User size={11} /> {accountName(job.responsavelId)}</span>
-                            </div>
-                          </div>
-                          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3, flexShrink: 0 }}>
-                            <span style={{ fontSize: 10.5, color: st.color, fontWeight: 700, letterSpacing: "0.03em", textTransform: "uppercase" }}>{st.label}</span>
-                            {isOwner && fmtBRL(job.valor) && <span style={{ fontSize: 12.5, color: "#C9D0DB", fontWeight: 600 }}>{fmtBRL(job.valor)}</span>}
-                          </div>
-                          {editable && (
-                            <button onClick={() => removeJob(job.id)} style={{ background: "none", border: "none", color: "#5A6472", padding: 4, flexShrink: 0 }}>
-                              <Trash2 size={14} />
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              <button
+                key={key}
+                onClick={() => setSelectedDay(key)}
+                aria-pressed={sel}
+                style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3, padding: "10px 0 9px", borderRadius: 16, minWidth: 0, background: sel ? "var(--accent, #F2B705)" : "#1A202B", color: sel ? "#14181F" : "#F5F6F7", border: isToday && !sel ? "1px solid var(--accent-66, #F2B70566)" : "1px solid " + (sel ? "transparent" : "#232A36"), boxShadow: sel ? "0 6px 18px var(--accent-44, #F2B70544)" : "none" }}
+              >
+                <span style={{ fontSize: 11.5, fontWeight: 500, color: sel ? "#14181Fb3" : "#8A93A3" }}>{dt.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}</span>
+                <span style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.1 }}>{d}</span>
+                <span style={{ display: "flex", gap: 3, height: 5 }}>
+                  {lista.slice(0, 3).map((j) => (
+                    <span key={j.id} style={{ width: 5, height: 5, borderRadius: "50%", background: sel ? "#14181F" : (STATUS[j.status] || STATUS.agendado).color }} />
+                  ))}
+                </span>
+              </button>
             );
           })}
         </div>
+
+        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 10, marginBottom: 14 }}>
+          <div>
+            <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.1 }}>{diaTitulo}</div>
+            <div style={{ fontSize: 13, color: "#8A93A3", marginTop: 4 }}>{diaSub}</div>
+          </div>
+          {diaJobs.length > 0 && (
+            <div style={{ fontSize: 13, color: "#C9D0DB", textAlign: "right" }}>
+              {diaJobs.length} {diaJobs.length === 1 ? "serviço" : "serviços"}
+              {isOwner && diaTotal > 0 && <div style={{ color: "#2DD4BF", fontWeight: 700, marginTop: 2 }}>{fmtBRL(diaTotal)}</div>}
+            </div>
+          )}
+        </div>
+
+        {diaJobs.length === 0 ? (
+          <div style={{ textAlign: "center", padding: "40px 20px", border: "1px dashed #2A3140", borderRadius: 18 }}>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>Nenhum serviço neste dia</div>
+            <div style={{ fontSize: 13, color: "#8A93A3", marginTop: 4 }}>Adicione um serviço para ele aparecer aqui.</div>
+            <button onClick={() => openNew(activeDay)} style={{ marginTop: 16, display: "inline-flex", alignItems: "center", gap: 6, background: "var(--accent, #F2B705)", color: "#14181F", border: "none", borderRadius: 12, padding: "10px 16px", fontSize: 14, fontWeight: 700 }}>
+              <Plus size={16} strokeWidth={2.5} /> Adicionar serviço
+            </button>
+          </div>
+        ) : (
+          <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ position: "absolute", left: 58, top: 14, bottom: 14, width: 2, background: "#232A36", borderRadius: 2 }} />
+            {diaJobs.map((job) => {
+              const st = STATUS[job.status] || STATUS.agendado;
+              const editable = canEdit(job);
+              return (
+                <div key={job.id} style={{ position: "relative", display: "flex", alignItems: "flex-start", gap: 8 }}>
+                  <div style={{ width: 44, flexShrink: 0, textAlign: "right", paddingTop: 15, fontSize: 13, fontWeight: 600, color: "#C9D0DB", fontVariantNumeric: "tabular-nums" }}>{job.hora || "--:--"}</div>
+                  <div style={{ width: 14, height: 14, flexShrink: 0, marginTop: 17, borderRadius: "50%", background: st.color, border: "3px solid #14181F", boxSizing: "content-box", boxShadow: st.glow, marginLeft: -3, marginRight: -3 }} />
+                  <div onClick={() => openView(job)} style={{ flex: 1, minWidth: 0, background: "#1A202B", border: "1px solid #232A36", borderRadius: 16, padding: "12px 14px", cursor: editable ? "pointer" : "default", opacity: editable ? 1 : 0.85 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 15, fontWeight: 600, overflowWrap: "anywhere" }}>{job.cliente}</div>
+                        {job.servico && <div style={{ fontSize: 13, color: "#9AA3B2", marginTop: 2, overflowWrap: "anywhere" }}>{job.servico}</div>}
+                      </div>
+                      {isOwner && fmtBRL(job.valor) && <div style={{ fontSize: 13.5, fontWeight: 700, color: "#2DD4BF", flexShrink: 0 }}>{fmtBRL(job.valor)}</div>}
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 10 }}>
+                      <div style={{ display: "flex", gap: "4px 12px", flexWrap: "wrap", minWidth: 0 }}>
+                        {job.endereco && <span style={{ fontSize: 12, color: "#8A93A3", display: "flex", alignItems: "center", gap: 4 }}><MapPin size={12} /> {job.endereco}</span>}
+                        <span style={{ fontSize: 12, color: "#8A93A3", display: "flex", alignItems: "center", gap: 4 }}><User size={12} /> {accountName(job.responsavelId).split(" ")[0]}</span>
+                      </div>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); cycleStatus(job); }}
+                        disabled={!editable}
+                        title="Toque para mudar o status"
+                        style={{ flexShrink: 0, fontSize: 12, fontWeight: 600, color: st.color, background: "color-mix(in srgb, " + st.color + " 16%, transparent)", border: "none", borderRadius: 999, padding: "5px 10px", cursor: editable ? "pointer" : "default" }}
+                      >
+                        {st.label}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </main>
 
+      <nav style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 20, background: "#171C25f5", backdropFilter: "blur(12px)", borderTop: "1px solid #262D3A", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+        <div style={{ display: "flex", maxWidth: 960, margin: "0 auto" }}>
+          {isOwner && (
+            <button onClick={() => setShowPedidos(true)} style={navBtn}>
+              <span style={{ position: "relative", display: "flex" }}>
+                <ClipboardList size={21} />
+                {pedidosPendentes.length > 0 && <span style={badge}>{pedidosPendentes.length}</span>}
+              </span>
+              Pedidos
+            </button>
+          )}
+          {isOwner && (
+            <button onClick={() => setShowAdmin(true)} style={navBtn}>
+              <span style={{ position: "relative", display: "flex" }}>
+                <Users size={21} />
+                {requests.filter((r) => r.status === "pendente").length > 0 && (
+                  <span style={badge}>{requests.filter((r) => r.status === "pendente").length}</span>
+                )}
+              </span>
+              Contas
+            </button>
+          )}
+          {isOwner && (
+            <button onClick={() => setShowFarol(true)} style={{ ...navBtn, color: "var(--accent, #F2B705)" }}>
+              <Car size={21} />
+              Farol
+            </button>
+          )}
+          <button onClick={() => setShowSettings(true)} style={navBtn}>
+            <Settings size={21} />
+            Ajustes
+          </button>
+          <button onClick={onLogout} style={navBtn}>
+            <LogOut size={21} />
+            Sair
+          </button>
+        </div>
+      </nav>
+
       <button
-        onClick={() => openNew(fmtDateKey(new Date()))}
-        style={{ position: "fixed", bottom: 24, right: 24, width: 54, height: 54, borderRadius: "50%", background: "var(--accent, #F2B705)", border: "none", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 20px var(--accent-66, #F2B70566)" }}
+        onClick={() => openNew(activeDay)}
+        style={{ position: "fixed", bottom: "calc(72px + env(safe-area-inset-bottom, 0px))", right: 16, width: 54, height: 54, borderRadius: "50%", background: "var(--accent, #F2B705)", border: "none", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 20px var(--accent-66, #F2B70566)" }}
       >
         <Plus size={24} color="#14181F" strokeWidth={2.5} />
       </button>
