@@ -4,6 +4,7 @@ import { storageGet, storageSet, ouvirPedidosPendentes, atualizarStatusPedido, e
 import { LocalNotifications } from "@capacitor/local-notifications";
 import Onboarding from "./components/Onboarding";
 import Farol from "./components/Farol";
+import Carregando from "./components/Carregando";
 const STATUS = {
   agendado: { label: "Agendado", color: "#8A93A3", glow: "none" },
   andamento: { label: "Em andamento", color: "var(--accent, #F2B705)", glow: "0 0 10px var(--accent-88, #F2B70588)" },
@@ -417,11 +418,7 @@ function AppInner() {
   }
 
   if (booting || accounts === null || authUser === undefined) {
-    return (
-      <div style={{ minHeight: "100vh", background: "#14181F", color: "#8A93A3", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "ui-sans-serif, system-ui, sans-serif", fontSize: 13 }}>
-        Carregando…
-      </div>
-    );
+    return <Carregando />;
   }
 
   const contaAtual = authUser ? accounts.find((a) => a.uid === authUser.uid) : null;
